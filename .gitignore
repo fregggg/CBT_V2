@@ -1,0 +1,24 @@
+# Settings with database passwords: each server has its own (copy config/config.sample.php)
+config/config.php
+config/config.php.done
+
+# Everything the running system writes: sessions, logs, backups, uploads,
+# passports, question pictures, camera photos, the setup code. Keep only the folder markers.
+storage/**
+!storage/
+!storage/*/
+!storage/**/.htaccess
+!storage/**/.keep
+
+# Release packages and data exports never belong in the code repository
+*.zip
+*.sql.gz
+*.csv
+/*.sql
+
+# Editors and operating systems
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

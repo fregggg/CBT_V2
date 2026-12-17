@@ -1,0 +1,16 @@
+Options -Indexes
+DirectoryIndex index.php
+
+# Block hidden files and backups.
+<FilesMatch "(^\.|\.(sql|log|bak|ini|md|sample\.php)$)">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
