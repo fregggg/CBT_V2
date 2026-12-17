@@ -52,6 +52,7 @@ html_head('Result slip', 'slip-page');
     <div class="score-ring" style="--p: <?= e((string)$p) ?>"><div class="tabular"><?= e(rtrim(rtrim(number_format($p, 1), '0'), '.')) ?>%</div></div>
     <div>
       <div class="big"><?= (int)$attempt['correct_count'] ?> of <?= (int)$attempt['total_count'] ?> correct</div>
+      <?php $g = grade_for($p); if ($g['letter'] !== ''): ?><div class="mt-1 d-flex align-items-center gap-2"><span class="small text-muted text-uppercase fw-semibold" style="letter-spacing:.06em">Grade</span><?= grade_chip($p) ?><span class="fw-semibold"><?= e($g['remark']) ?></span></div><?php endif; ?>
       <div class="mt-1"><?= $passed ? '<span class="chip chip-ok">Pass</span>' : '<span class="chip chip-danger">Below the pass mark</span>' ?> <span class="text-muted small ms-1">Pass mark <?= e((string)(float)$exam['pass_mark']) ?>%</span></div>
     </div>
   </section>

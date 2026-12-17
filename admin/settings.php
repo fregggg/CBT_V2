@@ -8,6 +8,15 @@ if (is_post()) {
     foreach (['institution_name', 'motto', 'portal_title', 'support_note'] as $k) {
         save_setting($k, mb_substr((string)input($k), 0, 300));
     }
+    $scaleText = trim((string)input('grade_scale'));
+    if ($scaleText !== '') {
+        $bands = parse_grade_scale($scaleText);
+        if (!$bands) {
+            flash('error', 'The grading scale was not saved: write one grade per line as "70 A Excellent", and include a line that starts at 0.');
+            redirect('admin/settings.php');
+        }
+        save_setting('grade_scale', implode("\n", array_map(function ($b) { return rtrim(rtrim(number_format($b['min'], 2, '.', ''), '0'), '.') . ' ' . $b['letter'] . ' ' . $b['remark']; }, $bands)));
+    }
     if (!empty($_FILES['logo']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
         $info = @getimagesize($_FILES['logo']['tmp_name']);
         $types = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
@@ -33,6 +42,16 @@ page_head('Settings', 'Shown on the sign-in pages, exam screens and printouts.',
   <div class="mb-3"><label class="form-label" for="mo">Motto</label><input class="form-control" id="mo" name="motto" value="<?= e(setting('motto', 'Learning and Caring for Humanity')) ?>"></div>
   <div class="mb-3"><label class="form-label" for="pt">Portal title</label><input class="form-control" id="pt" name="portal_title" value="<?= e(setting('portal_title')) ?>"></div>
   <div class="mb-3"><label class="form-label" for="sn">Note under the candidate sign-in form</label><input class="form-control" id="sn" name="support_note" value="<?= e(setting('support_note')) ?>"></div>
+  <div class="mb-4">
+    <label class="form-label" for="gs">Grading scale</label>
+    <div class="row g-3">
+      <div class="col-sm-6"><textarea class="form-control font-monospace" id="gs" name="grade_scale" rows="7"><?= e(setting('grade_scale', DEFAULT_GRADE_SCALE)) ?></textarea></div>
+      <div class="col-sm-6"><table class="table table-sm small mb-0"><thead><tr><th>Score</th><th>Grade</th><th>Remark</th></tr></thead><tbody>
+        <?php $prev = null; foreach (grade_scale() as $b): ?><tr><td class="tabular"><?= e(rtrim(rtrim(number_format($b['min'], 2), '0'), '.')) ?><?= $prev === null ? '–100' : '–' . e(rtrim(rtrim(number_format($prev - 0.01, 2), '0'), '.')) ?>%</td><td><?= grade_chip($b['min']) ?></td><td><?= e($b['remark']) ?></td></tr><?php $prev = $b['min']; endforeach; ?>
+      </tbody></table></div>
+    </div>
+    <div class="form-text">One grade per line: the lowest score for the grade, the letter, then the remark, e.g. <code>70 A Excellent</code>. The last line must start at 0. Grades appear on results, result slips, Excel downloads, result sheets and report cards. Pass or fail still follows each paper's pass mark.</div>
+  </div>
   <div class="mb-4">
     <label class="form-label" for="logo">Logo</label>
     <div class="d-flex align-items-center gap-3">

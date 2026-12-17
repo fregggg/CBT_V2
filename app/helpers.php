@@ -650,3 +650,174 @@ function result_code(array $attempt): string
     $h = strtoupper(hash_hmac('sha256', $attempt['id'] . '|' . $attempt['candidate_id'] . '|' . $attempt['exam_id'] . '|' . $attempt['correct_count'] . '/' . $attempt['total_count'] . '|' . $attempt['submitted_at'], $key));
     return substr($h, 0, 4) . '-' . substr($h, 4, 4) . '-' . (int)$attempt['id'];
 }
+
+// ---------------------------------------------------------------- grades
+
+/** The default grading scale: lowest percentage for the grade, the letter, and the remark. */
+const DEFAULT_GRADE_SCALE = "70 A Excellent\n60 B Very good\n50 C Good\n45 D Fair\n40 E Poor\n0 F Fail";
+
+/**
+ * The grading scale from Settings, highest band first: [['min' => 70.0, 'letter' => 'A', 'remark' => 'Excellent'], ...].
+ * Each line of the setting is "minimum letter remark", e.g. "70 A Excellent".
+ */
+function grade_scale(): array
+{
+    static $scale = null;
+    if ($scale === null) {
+        $scale = parse_grade_scale(setting('grade_scale', DEFAULT_GRADE_SCALE)) ?: parse_grade_scale(DEFAULT_GRADE_SCALE);
+    }
+    return $scale;
+}
+
+/** Parse a grading scale; returns [] if it is not usable (it must cover 0%). */
+function parse_grade_scale(string $text): array
+{
+    $bands = [];
+    foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
+        if (!preg_match('/^\s*(\d{1,3}(?:\.\d+)?)\s*%?\s*[-:=,]?\s*([A-Za-z][A-Za-z0-9+\-]{0,3})\b\s*[-:,]?\s*(.*)$/u', $line, $m)) {
+            continue;
+        }
+        $min = (float)$m[1];
+        if ($min < 0 || $min > 100) {
+            continue;
+        }
+        $bands[] = ['min' => $min, 'letter' => strtoupper($m[2]), 'remark' => trim($m[3])];
+    }
+    usort($bands, function ($a, $b) { return $b['min'] <=> $a['min']; });
+    return ($bands && end($bands)['min'] == 0) ? $bands : [];
+}
+
+/** The grade for a percentage: ['letter' => 'B', 'remark' => 'Very good'], or blanks when there is no score. */
+function grade_for($percent): array
+{
+    if ($percent === null || $percent === '') {
+        return ['letter' => '', 'remark' => ''];
+    }
+    foreach (grade_scale() as $band) {
+        if ((float)$percent + 1e-9 >= $band['min']) {
+            return ['letter' => $band['letter'], 'remark' => $band['remark']];
+        }
+    }
+    return ['letter' => '', 'remark' => ''];
+}
+
+/** A coloured grade badge for screens and printouts. */
+function grade_chip($percent): string
+{
+    $g = grade_for($percent);
+    if ($g['letter'] === '') {
+        return '';
+    }
+    $scale = grade_scale();
+    $tone = $g['letter'] === $scale[0]['letter'] ? 'g-top' : ($g['letter'] === end($scale)['letter'] ? 'g-low' : 'g-mid');
+    return '<span class="grade ' . $tone . '" title="' . e($g['remark']) . '">' . e($g['letter']) . '</span>';
+}
+
+// ---------------------------------------------------------------- Excel
+
+/**
+ * Send an Excel workbook (.xlsx) with one sheet and stop.
+ * $title: lines printed above the table (institution, paper, date). PHP ints and floats become
+ * numbers; everything else (matric numbers included) stays text, exactly as written.
+ * Needs no PHP extension: the file is assembled with a small built-in zip writer.
+ */
+function send_xlsx(string $filename, string $sheetName, array $header, iterable $rows, array $title = []): void
+{
+    $x = function ($s): string {
+        $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', (string)$s);
+        return htmlspecialchars($s, ENT_QUOTES | ENT_XML1, 'UTF-8');
+    };
+    $col = function (int $i): string {
+        $s = '';
+        for ($i++; $i > 0; $i = intdiv($i - 1, 26)) {
+            $s = chr(65 + ($i - 1) % 26) . $s;
+        }
+        return $s;
+    };
+    $widths = array_map(function ($h) { return mb_strlen((string)$h); }, $header);
+    $sheetRows = [];
+    $r = 0;
+    foreach ($title as $k => $line) {
+        $r++;
+        $sheetRows[] = '<row r="' . $r . '"><c r="A' . $r . '" t="inlineStr" s="' . ($k === 0 ? 3 : 4) . '"><is><t xml:space="preserve">' . $x($line) . '</t></is></c></row>';
+    }
+    if ($title) {
+        $r++;
+    }
+    $headRow = ++$r;
+    $cells = '';
+    foreach ($header as $i => $h) {
+        $cells .= '<c r="' . $col($i) . $r . '" t="inlineStr" s="1"><is><t xml:space="preserve">' . $x($h) . '</t></is></c>';
+    }
+    $sheetRows[] = '<row r="' . $r . '">' . $cells . '</row>';
+    foreach ($rows as $row) {
+        $r++;
+        $cells = '';
+        foreach (array_values($row) as $i => $v) {
+            $ref = $col($i) . $r;
+            if (is_int($v) || is_float($v)) {
+                $cells .= '<c r="' . $ref . '" s="' . (is_float($v) ? 2 : 0) . '"><v>' . (is_float($v) ? round($v, 4) : $v) . '</v></c>';
+                $len = strlen((string)(is_float($v) ? number_format($v, 1) : $v));
+            } elseif ($v === null || $v === '') {
+                $len = 0;
+            } else {
+                $cells .= '<c r="' . $ref . '" t="inlineStr"><is><t xml:space="preserve">' . $x($v) . '</t></is></c>';
+                $len = mb_strlen((string)$v);
+            }
+            $widths[$i] = max($widths[$i] ?? 0, $len);
+        }
+        $sheetRows[] = '<row r="' . $r . '">' . $cells . '</row>';
+    }
+    $cols = '';
+    foreach ($widths as $i => $w) {
+        $cols .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . min(60, max(6, $w + 2)) . '" customWidth="1"/>';
+    }
+    $last = $col(max(0, count($header) - 1));
+    $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' . $headRow . '" topLeftCell="A' . ($headRow + 1) . '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+        . '<cols>' . $cols . '</cols><sheetData>' . implode('', $sheetRows) . '</sheetData>'
+        . '<autoFilter ref="A' . $headRow . ':' . $last . max($headRow, $r) . '"/>'
+        . '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+    $sheetName = mb_substr(preg_replace('/[\\\\\/?*\[\]:]/u', ' ', $sheetName) ?: 'Sheet1', 0, 31);
+    $files = [
+        '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+        '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' . $x($sheetName) . '" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\'' . str_replace("'", "''", $x($sheetName)) . '\'!$A$' . $headRow . ':$' . $last . '$' . max($headRow, $r) . '</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">\'' . str_replace("'", "''", $x($sheetName)) . '\'!$' . $headRow . ':$' . $headRow . '</definedName></definedNames></workbook>',
+        'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+        'xl/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            . '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>'
+            . '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF16255C"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF555555"/><name val="Calibri"/></font></fonts>'
+            . '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF16255C"/><bgColor indexed="64"/></patternFill></fill></fills>'
+            . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            . '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+            . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+        'xl/worksheets/sheet1.xml' => $sheet,
+    ];
+    $data = zip_build($files);
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $filename) . '"');
+    header('Content-Length: ' . strlen($data));
+    header('Cache-Control: no-store');
+    echo $data;
+    exit;
+}
+
+/** Build a zip archive in memory from [name => contents] (deflated when zlib is available). */
+function zip_build(array $files): string
+{
+    $out = '';
+    $central = '';
+    $time = (int)((date('Y') - 1980) << 25 | (int)date('n') << 21 | (int)date('j') << 16 | (int)date('G') << 11 | (int)date('i') << 5 | (int)date('s') >> 1);
+    foreach ($files as $name => $content) {
+        $crc = crc32($content);
+        $deflated = function_exists('gzdeflate') ? gzdeflate($content, 6) : false;
+        $method = $deflated !== false ? 8 : 0;
+        $body = $deflated !== false ? $deflated : $content;
+        $local = pack('VvvvVVVVvv', 0x04034b50, 20, 0x0800, $method, $time, $crc, strlen($body), strlen($content), strlen($name), 0) . $name;
+        $central .= pack('VvvvvVVVVvvvvvVV', 0x02014b50, 20, 20, 0x0800, $method, $time, $crc, strlen($body), strlen($content), strlen($name), 0, 0, 0, 0, 0, strlen($out)) . $name;
+        $out .= $local . $body;
+    }
+    return $out . $central . pack('VvvvvVVv', 0x06054b50, 0, 0, count($files), count($files), strlen($central), strlen($out), 0);
+}

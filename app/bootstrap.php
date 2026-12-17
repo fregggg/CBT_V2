@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '2.3.0');
+define('APP_VERSION', '2.4.0');
 
 $configFile = APP_ROOT . '/config/config.php';
 if (!is_file($configFile)) {

@@ -258,22 +258,31 @@ if ($tab === 'results') {
     uasort($grid, function ($a, $b) {
         return [$b['result'] !== 'incomplete', $b['average'] ?? -1] <=> [$a['result'] !== 'incomplete', $a['average'] ?? -1];
     });
-    if (input('download') === 'csv') {
-        $head = ['Rank', 'Registration number', 'Full name', 'Programme', 'Department', 'Level'];
+    if (in_array(input('download'), ['csv', 'xlsx'], true)) {
+        $xl = input('download') === 'xlsx';
+        $head = ['Rank', 'Matric No.', 'Full name', 'Programme', 'Department', 'Level'];
         foreach ($papers as $p) {
             $head[] = $p['title'] . ' (%)';
         }
-        array_push($head, 'Average (%)', 'Papers written', 'Overall result');
+        array_push($head, 'Average (%)', 'Grade', 'Remark', 'Papers written', 'Overall result');
         $rows = [];
         $rank = 0;
         foreach ($grid as $g) {
             $row = [$g['result'] === 'incomplete' ? '' : ++$rank, $g['reg_no'], $g['name'], $g['program'], $g['department'], $g['level']];
             foreach ($paperIds as $eid) {
                 $a = $g['papers'][$eid] ?? null;
-                $row[] = !$a ? 'not assigned' : ($a['status'] === 'submitted' ? number_format((float)$a['score_percent'], 2) : ($a['status'] === 'in_progress' ? 'writing' : 'not written'));
+                $row[] = !$a ? 'not assigned' : ($a['status'] === 'submitted' ? ($xl ? round((float)$a['score_percent'], 2) : number_format((float)$a['score_percent'], 2)) : ($a['status'] === 'in_progress' ? 'writing' : 'not written'));
             }
-            array_push($row, $g['average'] !== null ? number_format($g['average'], 2) : '', $g['done'] . '/' . $g['assigned'], ucfirst($g['result']));
+            $gr = grade_for($g['average']);
+            array_push($row, $g['average'] !== null ? ($xl ? round($g['average'], 2) : number_format($g['average'], 2)) : '', $gr['letter'], $gr['remark'], $g['done'] . '/' . $g['assigned'], ucfirst($g['result']));
             $rows[] = $row;
+        }
+        if ($xl) {
+            send_xlsx($sitting['title'] . ' combined results.xlsx', 'Combined results', $head, $rows, [
+                setting('institution_name'),
+                $sitting['title'] . ' · combined results',
+                'Downloaded ' . date('j M Y, g:i a'),
+            ]);
         }
         send_csv($sitting['title'] . ' combined results.csv', $head, $rows);
     }
@@ -425,7 +434,9 @@ page_head($sitting['title'],
       <span><?= count($grid) ?> candidate(s)</span>
       <div class="toolbar">
         <?php if ($tab === 'results' && $grid): ?>
-          <a class="btn btn-light btn-sm" href="?<?= e(http_build_query(array_merge($_GET, ['download' => 'csv']))) ?>"><?= icon('download') ?>Download CSV</a>
+          <a class="btn btn-light btn-sm" href="?<?= e(http_build_query(array_merge($_GET, ['download' => 'xlsx']))) ?>"><?= icon('download') ?>Excel</a>
+          <a class="btn btn-light btn-sm" href="?<?= e(http_build_query(array_merge($_GET, ['download' => 'csv']))) ?>">CSV</a>
+          <a class="btn btn-light btn-sm" href="<?= e(url('admin/report_cards.php', array_filter(['sitting' => $id, 'program' => input('program'), 'level' => input('level')], 'strlen'))) ?>"><?= icon('users') ?>Report cards</a>
           <button type="button" class="btn btn-light btn-sm" onclick="window.print()"><?= icon('printer') ?>Print</button>
         <?php elseif ($canManage && $grid): ?>
           <button class="btn btn-light btn-sm" data-confirm="Remove the selected candidates from this sitting? Only papers they have not started are removed."><?= icon('x') ?>Remove selected</button>
@@ -441,7 +452,7 @@ page_head($sitting['title'],
         <?php if ($tab === 'results'): ?><th class="text-end">#</th><?php endif; ?>
         <th>Candidate</th><th>Programme</th>
         <?php foreach ($papers as $i => $p): ?><th class="text-center" title="<?= e($p['title']) ?>">P<?= $i + 1 ?></th><?php endforeach; ?>
-        <?php if ($tab === 'results'): ?><th class="text-end">Average</th><th>Result</th><?php else: ?><th class="text-end">Written</th><?php endif; ?>
+        <?php if ($tab === 'results'): ?><th class="text-end">Average</th><th class="text-center">Grade</th><th>Result</th><?php else: ?><th class="text-end">Written</th><?php endif; ?>
       </tr></thead>
       <tbody>
       <?php $rank = 0; foreach ($grid as $cid => $g): ?>
@@ -462,6 +473,7 @@ page_head($sitting['title'],
           <?php endforeach; ?>
           <?php if ($tab === 'results'): ?>
             <td class="text-end tabular fw-bold"><?= $g['average'] !== null ? e(number_format($g['average'], 1)) . '%' : '—' ?></td>
+            <td class="text-center"><?= grade_chip($g['average']) ?></td>
             <td><?= ['pass' => '<span class="chip chip-ok">Pass</span>', 'fail' => '<span class="chip chip-danger">Fail</span>', 'incomplete' => '<span class="chip">Incomplete</span>'][$g['result']] ?></td>
           <?php else: ?>
             <td class="text-end tabular"><?= $g['done'] ?> / <?= $g['assigned'] ?></td>

@@ -79,13 +79,22 @@ if ($exam) {
         usort($rows, function ($a, $b) use ($key) { return strcasecmp((string)$a[$key], (string)$b[$key]); });
     }
 
-    if (input('download') === 'csv') {
-        send_csv(($exam['code'] ?: $exam['title']) . ' results.csv',
-            ['Rank', 'Registration number', 'Full name', 'Programme', 'Department', 'Level', 'Correct', 'Questions', 'Score (%)', 'Result', 'Submitted', 'How submitted', 'Left exam page'],
-            array_map(function ($r) {
-                return [$r['rank'], $r['reg_no'], $r['full_name'], $r['program'], $r['department'], $r['level'], $r['correct_count'], $r['total_count'],
-                        number_format((float)$r['score_percent'], 2), $r['passed'] ? 'Pass' : 'Fail', $r['submitted_at'], $r['submit_reason'], $r['focus_losses']];
-            }, $rows));
+    if (in_array(input('download'), ['csv', 'xlsx'], true)) {
+        $head = ['Rank', 'Matric No.', 'Full name', 'Programme', 'Department', 'Level', 'Correct', 'Questions', 'Score (%)', 'Grade', 'Remark', 'Result', 'Submitted', 'How submitted', 'Left exam page'];
+        $data = array_map(function ($r) {
+            $g = grade_for($r['score_percent']);
+            return [(int)$r['rank'], $r['reg_no'], $r['full_name'], $r['program'], $r['department'], $r['level'], (int)$r['correct_count'], (int)$r['total_count'],
+                    round((float)$r['score_percent'], 2), $g['letter'], $g['remark'], $r['passed'] ? 'Pass' : 'Fail', $r['submitted_at'], $r['submit_reason'], (int)$r['focus_losses']];
+        }, $rows);
+        $base = ($exam['code'] ?: $exam['title']) . ' results';
+        if (input('download') === 'xlsx') {
+            send_xlsx($base . '.xlsx', $exam['code'] ?: 'Results', $head, $data, [
+                setting('institution_name'),
+                $exam['title'] . ($exam['code'] ? ' (' . $exam['code'] . ')' : '') . ' · pass mark ' . (float)$exam['pass_mark'] . '%',
+                'Downloaded ' . date('j M Y, g:i a') . (trim(implode(' · ', array_filter([input('program'), input('department'), input('level')]))) !== '' ? ' · ' . implode(' · ', array_filter([input('program'), input('department'), input('level')])) : ''),
+            ]);
+        }
+        send_csv($base . '.csv', $head, $data);
     }
 }
 
@@ -104,6 +113,16 @@ if ($scores) {
         'low'    => min($sorted),
         'passed' => count(array_filter($rows, function ($r) { return $r['passed']; })),
     ];
+    $gradeCount = [];
+    foreach (grade_scale() as $b) {
+        $gradeCount[$b['letter']] = 0;
+    }
+    foreach ($rows as $r) {
+        $l = grade_for($r['score_percent'])['letter'];
+        if ($l !== '') {
+            $gradeCount[$l] = ($gradeCount[$l] ?? 0) + 1;
+        }
+    }
     foreach ($sorted as $sc) {
         $bands[min(9, (int)floor($sc / 10))]++;
     }
@@ -127,8 +146,11 @@ if ($exam && $exam['sitting_id']) {
     $actions .= '<a class="btn btn-light" href="' . e(url('admin/sitting.php', ['id' => $exam['sitting_id'], 'tab' => 'results'])) . '">' . icon('layers') . 'Combined sitting results</a>';
 }
 if ($exam && $rows) {
-    $actions .= '<a class="btn btn-light" href="' . e($qs(['download' => 'csv'])) . '">' . icon('download') . 'Download CSV</a>'
-        . '<button class="btn btn-primary" onclick="window.print()">' . icon('printer') . 'Print</button>';
+    $sheetArgs = array_filter(['exam' => $examId, 'program' => input('program'), 'department' => input('department'), 'level' => input('level')], 'strlen');
+    $actions .= '<a class="btn btn-light" href="' . e($qs(['download' => 'xlsx'])) . '" title="Excel workbook">' . icon('download') . 'Excel</a>'
+        . '<a class="btn btn-light" href="' . e($qs(['download' => 'csv'])) . '">CSV</a>'
+        . '<a class="btn btn-light" href="' . e(url('admin/report_cards.php', array_filter(['sitting' => $exam['sitting_id'] ?: null, 'exam' => $exam['sitting_id'] ? null : $examId, 'program' => input('program'), 'level' => input('level')]))) . '">' . icon('users') . 'Report cards</a>'
+        . '<a class="btn btn-primary" href="' . e(url('admin/result_sheet.php', $sheetArgs)) . '">' . icon('printer') . 'Result sheet</a>';
 }
 page_head($exam ? $exam['title'] : 'Results', $exam ? e(($exam['code'] ? $exam['code'] . ' · ' : '') . 'pass mark ' . (float)$exam['pass_mark'] . '%') : '', $actions, 'Results');
 ?>
@@ -160,6 +182,12 @@ page_head($exam ? $exam['title'] : 'Results', $exam ? e(($exam['code'] ? $exam['
   <?php endforeach; ?>
 </div>
 
+<div class="card mb-4"><div class="card-body py-2 d-flex flex-wrap align-items-center gap-3">
+  <span class="small text-muted fw-semibold text-uppercase" style="letter-spacing:.06em">Grades</span>
+  <?php foreach (grade_scale() as $b): ?><span class="d-inline-flex align-items-center gap-1"><?= grade_chip($b['min']) ?><span class="tabular fw-semibold"><?= (int)($gradeCount[$b['letter']] ?? 0) ?></span><span class="small text-muted"><?= e($b['remark']) ?></span></span><?php endforeach; ?>
+  <?php if (admin_can('settings')): ?><a class="small ms-auto no-print" href="<?= e(url('admin/settings.php')) ?>">Change the grading scale</a><?php endif; ?>
+</div></div>
+
 <div class="card mb-4 no-print"><div class="card-header">Score distribution <span class="text-muted fw-normal small">pass mark <?= e((string)(float)$exam['pass_mark']) ?>%</span></div><div class="card-body">
   <?php $max = max($bands) ?: 1; ?>
   <div class="d-flex align-items-end gap-2" style="height:140px" role="img" aria-label="Number of candidates in each 10% score band">
@@ -180,7 +208,7 @@ page_head($exam ? $exam['title'] : 'Results', $exam ? e(($exam['code'] ? $exam['
 
 <?php if ($view === 'list'): ?>
 <div class="card"><div class="table-responsive"><table class="table table-hover">
-  <thead><tr><th class="text-end">#</th><th>Candidate</th><th>Programme</th><th class="text-end">Correct</th><th class="text-end">Score</th><th>Result</th><th>Submitted</th><th class="no-print"></th></tr></thead>
+  <thead><tr><th class="text-end">#</th><th>Candidate</th><th>Programme</th><th class="text-end">Correct</th><th class="text-end">Score</th><th class="text-center">Grade</th><th>Result</th><th>Submitted</th><th class="no-print"></th></tr></thead>
   <tbody>
   <?php foreach ($rows as $r): ?>
     <tr>
@@ -189,6 +217,7 @@ page_head($exam ? $exam['title'] : 'Results', $exam ? e(($exam['code'] ? $exam['
       <td class="small"><?= e($r['program']) ?><div class="text-muted"><?= e($r['level']) ?></div></td>
       <td class="text-end tabular"><?= (int)$r['correct_count'] ?> / <?= (int)$r['total_count'] ?></td>
       <td class="text-end tabular fw-semibold"><?= e(number_format((float)$r['score_percent'], 1)) ?>%</td>
+      <td class="text-center"><?= grade_chip($r['score_percent']) ?></td>
       <td><?= $r['passed'] ? '<span class="chip chip-ok">Pass</span>' : '<span class="chip chip-danger">Fail</span>' ?></td>
       <td class="small"><?= e(format_datetime($r['submitted_at'])) ?><?= $r['submit_reason'] === 'timeout' ? ' <span class="chip chip-plain">time up</span>' : '' ?><?= (int)$r['focus_losses'] > 3 ? ' <span class="chip chip-warn chip-plain" title="Times the candidate left the exam page">left page ' . (int)$r['focus_losses'] . '×</span>' : '' ?></td>
       <td class="text-end no-print"><a class="btn btn-light btn-sm" href="<?= e(url('admin/attempt.php', ['id' => $r['id']])) ?>">Answers</a></td>

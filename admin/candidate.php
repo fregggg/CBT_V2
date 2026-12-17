@@ -83,7 +83,8 @@ $exams = $pdo->query("SELECT id, title FROM exams WHERE status <> 'closed' ORDER
 $canManage = admin_can('manage');
 
 admin_start($c['full_name'], 'candidates', ['Candidates' => url('admin/candidates.php')]);
-page_head($c['full_name'], e($c['reg_no']) . ($c['program'] ? ' · ' . e($c['program']) : ''), '', 'Candidate');
+$hasResults = admin_can('results') && (int)db()->query("SELECT COUNT(*) FROM attempts WHERE status = 'submitted' AND candidate_id = " . (int)$c['id'])->fetchColumn() > 0;
+page_head($c['full_name'], e($c['reg_no']) . ($c['program'] ? ' · ' . e($c['program']) : ''), $hasResults ? '<a class="btn btn-primary" href="' . e(url('admin/report_cards.php', ['candidate' => (int)$c['id']])) . '">' . icon('printer') . 'Report card</a>' : '', 'Candidate');
 ?>
 <div class="row g-4">
   <div class="col-lg-5">
