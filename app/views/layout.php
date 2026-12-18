@@ -59,6 +59,10 @@ function admin_start(string $title, string $active = '', array $crumbs = []): vo
             ['monitor', 'monitor.php', 'Live monitor', 'monitor', 'monitor'],
             ['results', 'results.php', 'Results', 'results', 'results'],
         ],
+        'Final results' => [
+            ['final', 'final_results.php', 'Semester results', 'results', 'scroll'],
+            ['cards', 'scratch_cards.php', 'Scratch cards', 'cards', 'card'],
+        ],
         'Administration' => [
             ['admins', 'admins.php', 'Staff accounts', 'admins', 'shield'],
             ['settings', 'settings.php', 'Settings', 'settings', 'settings'],

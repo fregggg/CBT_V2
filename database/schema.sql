@@ -208,6 +208,83 @@ CREATE TABLE IF NOT EXISTS settings (
   PRIMARY KEY (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Final (semester) results uploaded by the Exam Office and checked by students on the result portal.
+-- A batch is one result, e.g. "ND II First Semester 2025/2026". scheme: letter = letter grades only,
+-- gpa4 = grade points on a 4.00 scale with GPA and CGPA. access: card = scratch card, open = matric + surname.
+CREATE TABLE IF NOT EXISTS result_batches (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title         VARCHAR(200) NOT NULL,
+  session       VARCHAR(20)  NULL,                    -- e.g. 2025/2026
+  semester      VARCHAR(60)  NULL,
+  program       VARCHAR(120) NULL,
+  level         VARCHAR(60)  NULL,
+  scheme        ENUM('letter','gpa4') NOT NULL DEFAULT 'letter',
+  access        ENUM('card','open') NOT NULL DEFAULT 'card',
+  published     TINYINT(1) NOT NULL DEFAULT 0,        -- 1 = students can check it (ICT decides)
+  published_at  DATETIME NULL,
+  published_by  INT UNSIGNED NULL,
+  note          VARCHAR(500) NULL,                    -- printed on every statement
+  created_by    INT UNSIGNED NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_rb_published (published, published_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS result_courses (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  batch_id    INT UNSIGNED NOT NULL,
+  code        VARCHAR(30)  NOT NULL,
+  title       VARCHAR(200) NULL,
+  units       DECIMAL(4,1) NOT NULL DEFAULT 0,        -- credit units; used only for GPA
+  position    INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_rc_code (batch_id, code),
+  CONSTRAINT fk_rc_batch FOREIGN KEY (batch_id) REFERENCES result_batches(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One grade per student per course. The grade is worked out from the score when shown;
+-- letter holds a grade typed in the upload when there is no score.
+CREATE TABLE IF NOT EXISTS result_scores (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  batch_id    INT UNSIGNED NOT NULL,
+  course_id   INT UNSIGNED NOT NULL,
+  reg_no      VARCHAR(60)  NOT NULL,
+  full_name   VARCHAR(160) NULL,
+  score       DECIMAL(5,2) NULL,
+  letter      VARCHAR(4)   NULL,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_rs (course_id, reg_no),
+  KEY idx_rs_student (reg_no, batch_id),
+  KEY idx_rs_batch (batch_id),
+  CONSTRAINT fk_rs_batch FOREIGN KEY (batch_id) REFERENCES result_batches(id) ON DELETE CASCADE,
+  CONSTRAINT fk_rs_course FOREIGN KEY (course_id) REFERENCES result_courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Scratch cards for the result portal. A card belongs to the first student who uses it
+-- and can be used max_uses times. batch_id NULL = any published result.
+CREATE TABLE IF NOT EXISTS scratch_cards (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  serial        VARCHAR(20)  NOT NULL,
+  pin           VARCHAR(20)  NOT NULL,
+  print_run     VARCHAR(60)  NULL,
+  batch_id      INT UNSIGNED NULL,
+  max_uses      INT UNSIGNED NOT NULL DEFAULT 5,
+  uses          INT UNSIGNED NOT NULL DEFAULT 0,
+  reg_no        VARCHAR(60)  NULL,
+  first_used_at DATETIME NULL,
+  last_used_at  DATETIME NULL,
+  disabled      TINYINT(1) NOT NULL DEFAULT 0,
+  created_by    INT UNSIGNED NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_card_serial (serial),
+  KEY idx_card_run (print_run),
+  KEY idx_card_student (reg_no),
+  CONSTRAINT fk_card_batch FOREIGN KEY (batch_id) REFERENCES result_batches(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT IGNORE INTO settings (name, value) VALUES
   ('institution_name', 'Standard College'),
   ('portal_title', 'Computer Based Test'),

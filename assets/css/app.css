@@ -931,3 +931,60 @@ tr.is-locked td { background: #fff5f4 !important; }
   .ds-table tr { break-inside: avoid; }
   .ds-table thead { display: table-header-group; }
 }
+
+/* ---------------------------------------------------------------- v2.5 semester results and result portal */
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem; }
+.choice { display: flex; gap: .65rem; align-items: flex-start; padding: .75rem .85rem; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
+.choice:hover { border-color: var(--brand-200); }
+.choice:has(input:checked) { border-color: var(--brand); background: var(--brand-50); }
+.choice input { margin-top: .25rem; accent-color: var(--brand); }
+.choice b { display: block; font-weight: 650; }
+.choice small { display: block; color: var(--ink-3); font-size: .8rem; line-height: 1.35; margin-top: .15rem; }
+.broadsheet th { white-space: nowrap; font-size: .78rem; }
+.broadsheet td .sub { font-size: .7rem; }
+.broadsheet .grade { font-size: .72rem; }
+.pin-mask { cursor: pointer; }
+.pin-mask .v { display: none; }
+.pin-mask.on .v { display: inline; }
+.pin-mask.on .m { display: none; }
+.st-summary.four { grid-template-columns: repeat(4, 1fr); }
+.st-summary .hl { background: var(--brand-50); }
+.st-summary .cls { font-size: .95rem; }
+.st-summary small { display: block; }
+.result-bar .logo-badge { width: 40px; height: 40px; }
+.result-bar .logo-badge img { width: 34px; height: 34px; }
+.statement .rs-head .doc { font-size: .8rem; }
+
+/* scratch cards: 10 per A4 page */
+.scards { display: grid; grid-template-columns: repeat(2, 1fr); max-width: 210mm; margin: 1.5rem auto; background: #fff; }
+.scard { height: 56mm; padding: 4mm 5mm; border: 1px dashed #9aa3b8; display: flex; flex-direction: column; break-inside: avoid; overflow: hidden; font-size: 8.5pt;
+  background: linear-gradient(135deg, #fff 60%, var(--brand-50)); }
+.scard-head { display: flex; align-items: center; gap: 2.5mm; border-bottom: 2px solid var(--red); padding-bottom: 1.5mm; margin-bottom: 2mm; }
+.scard-head .logo-badge { width: 10mm; height: 10mm; box-shadow: none; }
+.scard-head .logo-badge img { width: 8.5mm; height: 8.5mm; }
+.scard-head .inst { font-weight: 800; color: var(--navy-900); font-size: 8.5pt; line-height: 1.15; }
+.scard-head .t { font-size: 7pt; text-transform: uppercase; letter-spacing: .06em; color: var(--red-700); font-weight: 700; }
+.scard-row { display: flex; align-items: baseline; gap: 3mm; }
+.scard-row span, .scard-pin span { font-size: 7pt; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); width: 17mm; flex-shrink: 0; }
+.scard-row b { font-family: Consolas, ui-monospace, monospace; font-size: 11pt; letter-spacing: .05em; color: var(--navy-900); }
+.scard-pin { display: flex; align-items: center; gap: 3mm; margin-top: 2mm; }
+.scard-pin code { font-family: Consolas, ui-monospace, monospace; font-size: 15pt; font-weight: 800; letter-spacing: .1em; color: var(--navy-900); background: repeating-linear-gradient(45deg, #e7ebf5, #e7ebf5 3px, #dfe4f1 3px, #dfe4f1 6px);
+  border: 1.5px solid var(--brand-200); border-radius: 2mm; padding: .8mm 3mm; }
+.scard-foot { margin-top: auto; font-size: 7pt; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 1.2mm; line-height: 1.35; }
+@media print {
+  .scards { margin: 0; max-width: none; }
+  .scard, .scard-pin code { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .st-summary .hl { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (max-width: 720px) { .st-summary.four { grid-template-columns: repeat(2, 1fr); } }
+.st-summary { margin-top: .9rem; }
+.st-scroll { overflow-x: auto; }
+@media (max-width: 640px) {
+  .statement.doc-sheet { margin: .75rem; padding: 6mm 5mm; }
+  .statement .rs-head .inst { font-size: 1rem; }
+  .statement .ds-table { min-width: 560px; }
+  .result-bar { padding: .6rem .8rem; }
+  .result-bar strong { font-size: .85rem; }
+  .result-bar .logo-badge { display: none; }
+}
+@media print { .st-scroll { overflow: visible; } }

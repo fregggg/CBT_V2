@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '2.4.0');
+define('APP_VERSION', '2.5.0');
 
 $configFile = APP_ROOT . '/config/config.php';
 if (!is_file($configFile)) {
@@ -54,6 +54,7 @@ require APP_ROOT . '/app/QuestionParser.php';
 require APP_ROOT . '/app/ExamService.php';
 require APP_ROOT . '/app/Installer.php';
 require APP_ROOT . '/app/Backup.php';
+require APP_ROOT . '/app/FinalResults.php';
 require APP_ROOT . '/app/views/layout.php';
 
 if (PHP_SAPI !== 'cli') {

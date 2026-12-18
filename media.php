@@ -23,13 +23,17 @@ $admin = current_admin();
 if (input('photo') !== '') {
     $id = input_int('photo');
     $me = current_candidate();
-    if (!$admin && (!$me || (int)$me['id'] !== $id)) {
+    $s = db()->prepare('SELECT photo, reg_no FROM candidates WHERE id = ?');
+    $s->execute([$id]);
+    $row = $s->fetch() ?: ['photo' => '', 'reg_no' => ''];
+    // A student looking at their own statement on the result portal.
+    $rv = $_SESSION['result_view'] ?? null;
+    $portal = $rv && ($rv['until'] ?? 0) > time() && $row['reg_no'] !== '' && $rv['reg'] === $row['reg_no'];
+    if (!$admin && !$portal && (!$me || (int)$me['id'] !== $id)) {
         http_response_code(403);
         exit;
     }
-    $s = db()->prepare('SELECT photo FROM candidates WHERE id = ?');
-    $s->execute([$id]);
-    $file = basename((string)$s->fetchColumn());
+    $file = basename((string)$row['photo']);
     $file === '' ? http_response_code(404) : $send(APP_ROOT . '/storage/photos/' . $file);
     exit;
 }

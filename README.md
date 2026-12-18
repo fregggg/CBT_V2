@@ -12,6 +12,7 @@ Computer-based testing for multiple-choice exams. It replaces the old `cbt/` app
 - **Backups and maintenance.** *System & backups* makes and downloads backups, checks the installation's health, and shows the cron job that backs up daily and tidies up.
 - **The Exam Office** (staff sign-in at `/admin/`, or the short address `/examoffice`) creates papers, uploads questions (pasted straight from Word with the marking scheme, the old `.txt` format, or CSV), imports candidates, assigns exams by group or list, watches the hall live (add time, submit for a candidate, send announcements), and sees results with ranking, statistics and a question analysis that flags likely wrong answer keys.
 - **Reports.** Letter grades from a scale set under *Settings* (70+ A … below 40 F by default) on every result, slip and download. Excel (.xlsx) and CSV downloads of paper and sitting results. A printable **official result sheet** per paper (summary, grades, students who did not write, signature lines for the Exam Officer, Head of Exam Office and ICT). Printable **student report cards**, one page per student with every paper of a sitting (or all papers), average, overall grade and remark, printed for a whole class at once.
+- **Result portal for semester results** (`/result.php`, linked from the sign-in page). The Exam Office uploads each final result (e.g. *ND II, First Semester 2025/2026*) by pasting the broadsheet from Excel or uploading a CSV. Each result has its own grading: **letter grades only** (A, B, C, D … with no CGPA, e.g. Basic Nursing courses such as FON221TC) or **grade points on the 4.00 scale** (NBTE: units × points, GPA per semester, cumulative CGPA and class of diploma, for ND). Students check a result with a **scratch card** (serial number and 12-digit PIN; a card belongs to the first student who uses it and works a set number of times) or, when the Exam Office leaves the result **open**, with their matric number and surname. Students see and print a statement of result with their grades, carry-over courses and, on the 4.00 scale, GPA and CGPA. As with CBT results, only ICT publishes a result to students or hides it. *Scratch cards* makes print runs (10 cards per A4 page), shows who used each card, and withdraws lost ones.
 
 Requirements: PHP 7.4 or later with `pdo_mysql` and `mbstring`, and MySQL 5.7+ or MariaDB 10.2+. No Composer and no internet access are needed in the exam hall.
 
@@ -33,9 +34,9 @@ Requirements: PHP 7.4 or later with `pdo_mysql` and `mbstring`, and MySQL 5.7+ o
 
 | Role | Can do |
 |---|---|
-| Head of Exam Office | Everything except showing results to students: papers, candidates, results, staff accounts and settings |
-| Exam officer | Sittings, papers, questions, candidates, **making papers available**, results (cannot show them to students), resetting attempts, activity log |
-| ICT administrator | Live monitor and proctoring, **making papers available**, results, and **alone shows or hides results for students**, staff accounts, settings, backups. Cannot change papers |
+| Head of Exam Office | Everything except showing results to students: papers, candidates, results, semester results, scratch cards, staff accounts and settings |
+| Exam officer | Sittings, papers, questions, candidates, **making papers available**, results and semester results: upload, grading, open or scratch-card checking (cannot show them to students), resetting attempts, activity log |
+| ICT administrator | Live monitor and proctoring, **making papers available**, results, and **alone shows or hides results for students** (CBT papers and semester results), scratch cards, staff accounts, settings, backups. Cannot change papers |
 | Invigilator | Live monitor: lock/unlock, add time, submit, announcements, reprint a lost PIN. **No scores, no answer keys, cannot open a paper** |
 
 ## Question file formats
@@ -74,7 +75,7 @@ Name the picture inside the question, `Identify the part labelled X [img:heart.j
 
 ## Upgrading an existing v2 database
 
-After installing a newer version, press **Update database** under *System & backups* (or run `php database/install.php`). It adds any new tables and columns (sittings in 2.1; passports, proctoring, the resumable clock and result release in 2.2) and leaves your data alone. Papers keep their settings; proctoring is switched on for every paper (3 violations, then lock) and can be changed under *Paper settings*.
+After installing a newer version, press **Update database** under *System & backups* (or run `php database/install.php`). It adds any new tables and columns (sittings in 2.1; passports, proctoring, the resumable clock and result release in 2.2; semester results and scratch cards in 2.5) and leaves your data alone. Papers keep their settings; proctoring is switched on for every paper (3 violations, then lock) and can be changed under *Paper settings*.
 
 ## Running locally (XAMPP)
 

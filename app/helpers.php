@@ -300,6 +300,8 @@ function icon(string $name, string $class = ''): string
         'grid'      => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
         'list'      => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
         'activity'  => '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+        'card'      => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+        'scroll'    => '<path d="M8 21h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14a2 2 0 0 1-2 2"/><path d="M10 8h6M10 12h6M10 16h4"/>',
     ];
     $p = $paths[$name] ?? '';
     return '<svg class="icon ' . e($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
@@ -319,13 +321,14 @@ const ROLE_LABELS = [
  *   view      see candidates, papers and sittings     monitor   live monitor, add time, lock/unlock
  *   manage    set papers, questions and candidates     results   see scores and answer keys
  *   release   show results to candidates, or hide them (ICT only)   admins / settings   staff accounts, portal settings
+ *   cards     make, print and withdraw result scratch cards (Head of Exam Office and ICT)
  *   publish   make papers available to candidates, close them, submit unfinished attempts
  * Invigilators never see scores or answer keys, and cannot open a paper.
  */
 const ROLE_ABILITIES = [
-    'superadmin'  => ['view', 'monitor', 'manage', 'results', 'publish', 'admins', 'settings'],
+    'superadmin'  => ['view', 'monitor', 'manage', 'results', 'publish', 'admins', 'settings', 'cards'],
     'admin'       => ['view', 'monitor', 'manage', 'results', 'publish'],
-    'ict'         => ['view', 'monitor', 'results', 'release', 'publish', 'admins', 'settings'],
+    'ict'         => ['view', 'monitor', 'results', 'release', 'publish', 'admins', 'settings', 'cards'],
     'invigilator' => ['view', 'monitor'],
 ];
 

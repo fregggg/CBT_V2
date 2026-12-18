@@ -64,7 +64,12 @@ auth_start('Candidate sign in', setting('portal_title', 'Computer Based Test'),
 </form>
 <p class="small text-muted mt-3 mb-0"><?= e(setting('support_note')) ?></p>
 
-<a class="portal-switch" href="<?= e(url('admin/index.php')) ?>">
+<a class="portal-switch" href="<?= e(url('result.php')) ?>">
+  <span class="ic" style="background:var(--red)"><?= icon('scroll') ?></span>
+  <span><span class="t d-block">Check your semester result</span><span class="d">With a scratch card, or your surname where a result is open</span></span>
+  <span class="go"><?= icon('right') ?></span>
+</a>
+<a class="portal-switch mt-2" href="<?= e(url('admin/index.php')) ?>">
   <span class="ic"><?= icon('building') ?></span>
   <span><span class="t d-block">Exam Office</span><span class="d">Staff sign in: exam officers and invigilators</span></span>
   <span class="go"><?= icon('right') ?></span>
